@@ -1,4 +1,5 @@
-from src.main import nodeData, vehicleCapacity, distances, depotList, DBSCAN, depots, chooseReturnDepot
+from src.main import nodeData, vehicleCapacity, distances, depotList, depots, chooseReturnDepot, distanceCalc
+from sklearn.cluster import DBSCAN
 
 def clusterMidpoint(clusterXYDF):
     totalX = 0
@@ -37,13 +38,6 @@ def clusterOrders(clusteredList):
    
     return clusterOrderList #This list would always start with the first cluster (cluster 0)
 
-def anyDistance(node1, node2):
-    x1 = node1[0]
-    y1 = node1[1]
-    x2 = node2[0]
-    y2 = node2[1]
-    return ((x1 - x2)**2 + (y1-y2)**2)**0.5
-
 #Technically this dbscan optimization can also be used as a minimum viable product since it generates a whole route to be  compared with that of NN
 def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = nodeData[["X","Y"]], vehicleCapacity = vehicleCapacity, depotList = depotList, distances = distances):
     global totalRouteDist, vehicleCapacityLeft #Guys pls dont change this i rlly need this so that an above function can modify an internal variable here
@@ -51,42 +45,27 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
     dbscanModel.fit(coordinates)
     catList = dbscanModel.labels_
     catsDict = dict(zip(nodeData["NodeNumber"], catList))
-    collectiveClusterRoute = []
-    if -1 in catList:
-        nunique = len(set(catList)) - 1
-    else:
-        nunique = len(set(catList))
+    nunique = len(set(catList)) - 1
+    if -1 in catList: nunique+=1
     clusteredList = []
     for i in range(nunique):
         list2 = []
         for key, value in catsDict.items(): #Oof apparently you cant just do key, value in catsDict, need to .items()
-            if value == i:
-                if key in depotList:
-                    pass
-                else:
-                    list2.append(key)
+            if value == i and key not in depotList:
+                list2.append(key)
         clusteredList.append(list2) #2D List of all customer nodes, dimensioned by cluster of dbscan
     #Starting depot will be depot closest to a core node
-    coreNodesList = dbscanModel.core_sample_indices_
     minNodeToDepot = None
     for i in range(len(depots)):
-        for j in coreNodesList:
-            if j in depotList:
-                continue
-            if minNodeToDepot == None:
+        for j in dbscanModel.core_sample_indices_:
+            if minNodeToDepot == None or minNodeToDepot > distances[i][j]:
                 startDepot = i
                 startNode = j
                 minNodeToDepot = distances[i][j]
-            else:
-                if minNodeToDepot > distances[i][j]:
-                    startDepot = i
-                    startNode = j
-                    minNodeToDepot = distances[i][j]
-                else:
-                    continue
     totalRouteDist = 0
     vehicleCapacityLeft = vehicleCapacity
     iterno = -1
+    collectiveClusterRoute = []
     for i in clusterOrders(clusteredList): 
         iterno+=1
         if i == 0:
@@ -102,17 +81,14 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
             currentlyAt = collectiveClusterRoute[-1]
             minNodeDist = None
             for node in coordinateSet["NodeNumber"].to_list():
-                if node in collectiveClusterRoute:
-                    continue
-                if node in depotList:
-                    continue
-                if node in clusterVisitLiao:
-                    continue
                 
                 node_demand = float(coordinateSet.loc[coordinateSet["NodeNumber"] == node]["Demand"].iloc[0])
+                
+                #????????
                 try:
                     if (node_demand > vehicleCapacityLeft).any():
                         chooseReturnDepot(currentlyAt, decidedRouteWithBackTrips=collectiveClusterRoute)
+                        vehicleCapacityLeft = vehicleCapacity
                         currentlyAt = collectiveClusterRoute[-1]
                         vehicleCapacityLeft = vehicleCapacity 
                 except:
@@ -120,6 +96,8 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
                         chooseReturnDepot(currentlyAt, decidedRouteWithBackTrips=collectiveClusterRoute)
                         currentlyAt = collectiveClusterRoute[-1]
                         vehicleCapacityLeft = vehicleCapacity 
+
+
                 if minNodeDist == None:
                     minNodeDist = distances[currentlyAt][node]
                     closestNode = node
@@ -144,8 +122,8 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
                     nextClusterMP = clusterMidpoint(nodeData.loc[nodeData["NodeNumber"].isin(clusteredList[clusterOrders(clusteredList)[iterno+1]])][["X","Y"]]) #Takes time to understand yeah. Basically applies clusterMidpoint() and passes in the XY coordinate dataframe of all nodes in the NEXT cluster
                     minVar = None
                     for depot in depotList:
-                        if minVar == None or minVar > (anyDistance(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].to_list(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list()) + anyDistance(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)):
-                            minVar = anyDistance(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].values.tolist(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].values.tolist()) + anyDistance(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)
+                        if minVar == None or minVar > (distanceCalc(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].to_list(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list()) + distanceCalc(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)):
+                            minVar = distanceCalc(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].values.tolist(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].values.tolist()) + distanceCalc(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)
                             bestDepot = depot
                         else:
                             continue
@@ -163,8 +141,8 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
                     nextClusterMP = clusterMidpoint(nodeData.loc[nodeData["NodeNumber"].isin(clusteredList[clusterOrders(clusteredList)[iterno+1]])][["X","Y"]]) #Takes time to understand yeah. Basically applies clusterMidpoint() and passes in the XY coordinate dataframe of all nodes in the NEXT cluster
                     minVar = None
                     for depot in depotList:
-                        if minVar == None or minVar > (anyDistance(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].to_list(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list()) + anyDistance(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)):
-                            minVar = anyDistance(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].values.tolist(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].values.tolist()) + anyDistance(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)
+                        if minVar == None or minVar > (distanceCalc(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].to_list(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list()) + distanceCalc(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)):
+                            minVar = distanceCalc(nodeData.loc[nodeData["NodeNumber"] == currentlyAt][["X","Y"]].values.tolist(), nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].values.tolist()) + distanceCalc(nodeData.loc[nodeData["NodeNumber"] == depot][["X","Y"]].to_list(), nextClusterMP)
                             bestDepot = depot
                         else:
                             continue
@@ -178,6 +156,7 @@ def clusterRouted(epsilon, min_samples, noisePoints = "Address", coordinates = n
     noiseNodes = [nodeData.iloc[index]["NodeNumber"] for index, category in enumerate(catList) if category == -1] #Wow i just realised enumerate(list) returns [(index, element)]
     if noisePoints == "Ignore":
         chooseReturnDepot(collectiveClusterRoute[-1], decidedRouteWithBackTrips=collectiveClusterRoute)
+        vehicleCapacityLeft = vehicleCapacity
         nodesDitched = len(noiseNodes)
     elif noisePoints == "Address":
         nodesDitched = 0
