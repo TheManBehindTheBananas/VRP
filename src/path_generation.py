@@ -9,9 +9,9 @@ def chooseNextNode(currentLoc, cannotServeLocal, vehicleCapacityLeft, minimumDis
     for index2, row2 in data.iterrows():  #This is a comparison-purposed iteration
       if row2["NodeType"] != 0 and row2["NodeNumber"] != currentLoc and row2["NodeNumber"] not in decidedRoute: #Do not consider this node if it is a depot, the current node or a node that has already been visited
           if (row2["Demand"] > vehicleCapacityLeft).any():
+              #NOTE:this directly affects the list put in!
               cannotServeLocal.append(row2["NodeNumber"])
               continue
-
 
           #it would be more fun if they were one giant if else but this is technically better cause you save a lookup when it reaches the end of an "arm" but ughhh
           distanceToSuggested = distances[currentLoc][index2] #Lvl 3 competitor   #suggested refers to the suggestion of the loop not the best
@@ -20,8 +20,6 @@ def chooseNextNode(currentLoc, cannotServeLocal, vehicleCapacityLeft, minimumDis
               minimumDist = distanceToSuggested
               demandOfMinNode = row2["Demand"]
               minNodeCode =  index2
-          else:
-              pass #aka the suggestion is longer
     return minNodeCode, demandOfMinNode, minimumDist
 
 
@@ -37,6 +35,7 @@ def chooseReturnDepot(currentLoc, decidedRouteWithBackTrips=decidedRouteWithBack
             minDepotDist = distances[currentLoc][int(depotRow["NodeNumber"])]
     totalRouteDist += distances[currentLoc][closestDepot]
     decidedRouteWithBackTrips.append(closestDepot)
+
 
 
 def calculate2DDistances(backtripRoute, return1D = "False"):

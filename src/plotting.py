@@ -1,4 +1,5 @@
 from main import dict1, nodeData
+from path_generation import calculate2DDistances
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -65,3 +66,13 @@ def plot_and_animate_route(x_coords, y_coords, node_labels, title, distance_text
     )
 
     plt.show()
+
+def plotFromOptimisation(route, diste, label, car_photo = car_photo_src):
+    X, Y = XYSplit(route)
+    nodeLabelListofRoute = labelDepots(route)
+    dist = calculate2DDistances(diste)
+    plot_and_animate_route(
+        X, Y, nodeLabelListofRoute,
+        label,
+        f"Route Distance: {dist}", car_photo
+)

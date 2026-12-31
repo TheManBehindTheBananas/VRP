@@ -1,4 +1,4 @@
-from src.main import calculate2DDistances
+from path_generation import calculate2DDistances
 import numpy as np
 
 bestRouteShared = None
@@ -49,12 +49,12 @@ def inter_route(backTripRoute, bestRoute = bestRouteShared):
                         bestRoute = initial1D
     return backTripRoute
 
-def twoOpt(backTripRoute, n_iterations = 1000, strategy = "intra_route"): #Intraroute only swaps within each backtrip. Interroute swaps entire backtrips. Rojak mode does both
+def twoOpt(backTripRoute, n_iterations = 1000, strategy = "intra_route"): #Intraroute only swaps within each backtrip. Interroute swaps entire backtrips. inter_and_intra_route mode does both
     if strategy == "intra_route":
         backTripRoute = intraRoute(backTripRoute, n_iterations)
     elif strategy == "inter_route":
         backTripRoute =inter_route(backTripRoute)
-    elif strategy == "rojak":
+    elif strategy == "inter_and_intra_route":
         backTripRoute =intraRoute(backTripRoute, n_iterations)
         backTripRoute =inter_route(backTripRoute)
     return backTripRoute

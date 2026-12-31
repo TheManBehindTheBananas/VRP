@@ -1,4 +1,4 @@
-from src.main import nodeData, vehicleCapacity, distances, depotList, depots, chooseReturnDepot, distanceCalc
+from main import nodeData, vehicleCapacity, distances, depotList, depots, chooseReturnDepot, distanceCalc
 from sklearn.cluster import DBSCAN
 
 def clusterMidpoint(clusterXYDF):

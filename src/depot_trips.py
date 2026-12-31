@@ -1,7 +1,4 @@
-from src.main import depots
-
 #NOTE: the original name of depot trips were backtrips. note as such if it appears in the code 
-depotList = [x for x in range(0, len(depots))]
 def splitRouteIntoAlternatingDepotTrips(depots, route,lastChopped=0, itercounter=-1): #ky is addicted to global variables. These 2 werent even used outside of this function and the defining
     backtripRoutes = [] #this one was outside? might also be used tho so JUST IN CASE i will be returning all 3 of them. 👍
     addback = route[-1]
